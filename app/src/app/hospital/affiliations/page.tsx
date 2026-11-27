@@ -31,6 +31,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { formatDate, fullName } from "@/lib/utils";
 import { ApiError } from "@/lib/http";
 import type { DoctorDto } from "@/types/api";
+import { SlmcBadge } from "@/components/doctor/SlmcBadge";
 
 function AddAffiliationModal({
   isOpen,
@@ -72,7 +73,7 @@ function AddAffiliationModal({
         roleAtTenant,
       });
       toast.success(
-        `${fullName(selected.firstName, selected.lastName)} added to your care team.`,
+        `Invitation sent to Dr. ${fullName(selected.firstName, selected.lastName)}. They’ll join once they accept.`,
       );
       setSelected(null);
       setQuery("");
@@ -89,8 +90,8 @@ function AddAffiliationModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Add doctor to care team"
-      description="Search by name, specialty, or registration number."
+      title="Invite a doctor"
+      description="Search by name, specialty, or registration number. The doctor must accept before they can work at your facility."
     >
       <div className="space-y-4">
         <div className="flex gap-2">
@@ -128,6 +129,9 @@ function AddAffiliationModal({
                 <p className="text-[12px] text-ink-500">
                   {d.specialization} · Reg. {d.slmcNumber}
                 </p>
+                <div className="mt-1">
+                  <SlmcBadge doctor={d} />
+                </div>
               </div>
               {selected?.id === d.id && (
                 <CheckCircle2 className="h-4 w-4 text-brand-600" />
@@ -164,7 +168,7 @@ function AddAffiliationModal({
               onClick={onSubmit}
               icon={<UserPlus className="h-4 w-4" />}
             >
-              Add doctor
+              Send invitation
             </Button>
           </div>
         )}
@@ -185,14 +189,11 @@ export default function HospitalAffiliationsPage() {
   const updateStatus = useUpdateAffiliationStatus(tenantId);
   const [addOpen, setAddOpen] = useState(false);
 
-  const onToggleStatus = async (
-    doctorId: string,
-    status: "ACTIVE" | "INACTIVE",
-  ) => {
+  const onDeactivate = async (doctorId: string, pending: boolean) => {
     try {
-      await updateStatus.mutateAsync({ doctorId, status });
+      await updateStatus.mutateAsync({ doctorId, status: "INACTIVE" });
       toast.success(
-        `Doctor access ${status === "ACTIVE" ? "activated" : "deactivated"}.`,
+        pending ? "Invitation withdrawn." : "Doctor access deactivated.",
       );
     } catch (err) {
       toast.error(
@@ -214,7 +215,7 @@ export default function HospitalAffiliationsPage() {
             icon={<UserPlus className="h-4 w-4" />}
             onClick={() => setAddOpen(true)}
           >
-            Add doctor
+            Invite doctor
           </Button>
         }
       />
@@ -267,25 +268,33 @@ export default function HospitalAffiliationsPage() {
                   {a.status}
                 </Badge>
               </div>
-              <div className="mt-3 flex gap-2">
-                {a.status !== "ACTIVE" && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    icon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                    onClick={() => onToggleStatus(a.doctorId, "ACTIVE")}
-                  >
-                    Activate
-                  </Button>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {a.status === "PENDING" && (
+                  <p className="text-xs text-amber-800">
+                    Waiting for the doctor to accept.
+                  </p>
+                )}
+                {a.status === "INACTIVE" && (
+                  <p className="text-xs text-ink-500">
+                    To restore access, send a new invitation.
+                  </p>
                 )}
                 {a.status !== "INACTIVE" && (
                   <Button
                     size="sm"
                     variant="ghost"
                     icon={<XCircle className="h-3.5 w-3.5" />}
-                    onClick={() => onToggleStatus(a.doctorId, "INACTIVE")}
+                    loading={
+                      updateStatus.isPending &&
+                      updateStatus.variables?.doctorId === a.doctorId
+                    }
+                    onClick={() =>
+                      onDeactivate(a.doctorId, a.status === "PENDING")
+                    }
                   >
-                    Deactivate
+                    {a.status === "PENDING"
+                      ? "Withdraw invitation"
+                      : "Deactivate"}
                   </Button>
                 )}
               </div>

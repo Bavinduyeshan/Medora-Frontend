@@ -1,6 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
+import { Download } from "lucide-react";
+import { medicalApi } from "@/lib/api/medical";
+import {
+  blobErrorMessage,
+  filenameFromDisposition,
+  saveBlob,
+} from "@/lib/download";
+import { Button } from "@/components/ui/Button";
 import Link from "next/link";
 import {
   FileText,
@@ -30,6 +39,27 @@ export default function PatientRecordsPage() {
     refetch,
   } = usePatientRecords(patient?.id);
   const [query, setQuery] = useState("");
+  const [exporting, setExporting] = useState(false);
+
+  const onExport = async () => {
+    if (!patient) return;
+    setExporting(true);
+    try {
+      const { blob, disposition } = await medicalApi.exportPatientRecords(
+        patient.id,
+      );
+      saveBlob(
+        blob,
+        filenameFromDisposition(disposition, "medora-health-record.pdf"),
+      );
+    } catch (e) {
+      toast.error(
+        await blobErrorMessage(e, "Could not download your records."),
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const filtered = records?.filter(
     (r) =>
@@ -44,6 +74,17 @@ export default function PatientRecordsPage() {
         eyebrow="Health Records"
         title="Medical Records"
         description="Every diagnosis recorded across the Medora network, in one timeline."
+        actions={
+          <Button
+            variant="outline"
+            icon={<Download className="h-4 w-4" />}
+            loading={exporting}
+            disabled={!patient}
+            onClick={onExport}
+          >
+            Download my records (PDF)
+          </Button>
+        }
       />
 
       <div className="relative max-w-md">

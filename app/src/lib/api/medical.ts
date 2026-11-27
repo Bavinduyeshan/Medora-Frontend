@@ -3,6 +3,8 @@ import { sessionCookies } from "../sessionCookies";
 import { adapters } from "./adapters";
 import { http, unwrap } from "../http";
 import type {
+  FileUrlDto,
+  RecordAmendmentDto,
   DiseaseDto,
   LabReportDto,
   MedicalRecordCreatePayload,
@@ -54,11 +56,43 @@ export const medicalApi = {
     ),
   getRecord: (id: string) =>
     unwrap<MedicalRecordDto>(http.get(`/api/records/${id}`), adapters.record),
-  updateRecord: (id: string, payload: Partial<MedicalRecordCreatePayload>) =>
-    unwrap<MedicalRecordDto>(
-      http.put(`/api/records/${id}`, payload),
+  /** v2 §6.4 — every edit stores an amendment; a reason is required. */
+  updateRecord: (
+    id: string,
+    payload: Partial<MedicalRecordCreatePayload>,
+    amendmentReason: string,
+  ) => {
+    const reason = amendmentReason?.trim();
+    if (!reason) throw new Error("Explain why this record is being changed.");
+    return unwrap<MedicalRecordDto>(
+      http.put(
+        `/api/records/${id}`,
+        {
+          ...payload,
+          followUpDate: payload.followUpDate || undefined,
+          amendmentReason: reason,
+        },
+        clinicalContext(),
+      ),
       adapters.record,
+    );
+  },
+  recordAmendments: (id: string) =>
+    unwrap<RecordAmendmentDto[]>(
+      http.get(`/api/records/${id}/amendments`),
+      adapters.amendment,
     ),
+  /** v2 §6.5 — PDF export (owner patient or ADMIN). */
+  exportPatientRecords: async (patientId: string) => {
+    const res = await http.get<Blob>(
+      `/api/records/patient/${patientId}/export`,
+      { responseType: "blob", headers: { Accept: "application/pdf" } },
+    );
+    return {
+      blob: res.data,
+      disposition: res.headers?.["content-disposition"] as string | undefined,
+    };
+  },
   patientHistory: (patientId: string) =>
     unwrap<MedicalRecordDto[]>(
       http.get(`/api/records/patient/${patientId}`),
@@ -147,4 +181,60 @@ export const medicalApi = {
     ),
   getLabReport: (id: string) =>
     unwrap<LabReportDto>(http.get(`/api/lab-reports/${id}`), adapters.lab),
+
+  /** v2 §6.2 — multipart upload (PDF/PNG/JPEG ≤ 10 MB). */
+  uploadLabReportFile: (
+    payload: {
+      file: File | Blob;
+      patientId: string;
+      recordId?: string;
+      reportType: string;
+      testDate?: string;
+      notes?: string;
+      title?: string;
+    },
+    onProgress?: (percent: number) => void,
+  ) => {
+    const problem = labFileProblem(payload.file);
+    if (problem) throw new Error(problem);
+    const form = new FormData();
+    form.append("file", payload.file);
+    form.append("patientId", payload.patientId);
+    form.append("reportType", payload.reportType);
+    if (payload.recordId) form.append("recordId", payload.recordId);
+    if (payload.testDate) form.append("testDate", payload.testDate);
+    if (payload.notes) form.append("notes", payload.notes);
+    if (payload.title) form.append("title", payload.title);
+    const context = clinicalContext() as { headers?: Record<string, string> };
+    return unwrap<LabReportDto>(
+      http.post("/api/lab-reports/upload", form, {
+        headers: { ...context.headers, "Content-Type": "multipart/form-data" },
+        timeout: 120_000,
+        onUploadProgress: (event) => {
+          if (onProgress && event.total)
+            onProgress(Math.round((event.loaded / event.total) * 100));
+        },
+      }),
+      adapters.lab,
+    );
+  },
+  labReportFileUrl: (id: string) =>
+    unwrap<FileUrlDto>(http.get(`/api/lab-reports/${id}/file-url`)),
 };
+
+export const LAB_FILE_MAX_BYTES = 10 * 1024 * 1024;
+export const LAB_FILE_TYPES = ["application/pdf", "image/png", "image/jpeg"];
+
+/** Client-side check mirroring the server's magic-byte validation. */
+export function labFileProblem(file: {
+  size: number;
+  type: string;
+  name?: string;
+}) {
+  const byName = /\.(pdf|png|jpe?g)$/i.test(file.name ?? "");
+  if (!LAB_FILE_TYPES.includes(file.type) && !(file.type === "" && byName))
+    return "Choose a PDF, PNG or JPEG file.";
+  if (file.size > LAB_FILE_MAX_BYTES) return "Files must be 10 MB or smaller.";
+  if (file.size === 0) return "This file is empty.";
+  return null;
+}

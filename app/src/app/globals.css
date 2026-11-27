@@ -1323,3 +1323,52 @@ h2 {
 .portal-content .grid > .grid {
   min-width: 0;
 }
+
+/* ---- Medora emergency card (CR80, 85.6 × 54 mm) -------------------------- */
+.cr80-face {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.cr80-face *,
+.cr80-face *::before,
+.cr80-face *::after {
+  box-sizing: border-box;
+}
+.cr80-print-root {
+  display: none;
+}
+@page cr80 {
+  size: 85.6mm 54mm;
+  margin: 0;
+}
+@media print {
+  /* Only the card prints while a card print sheet is mounted. */
+  body:has(.cr80-print-root) > *:not(.cr80-print-root) {
+    display: none !important;
+  }
+  body:has(.cr80-print-root) {
+    background: #fff !important;
+    margin: 0 !important;
+  }
+  .cr80-print-root {
+    display: block;
+  }
+  .cr80-page {
+    --u: 1mm;
+    page: cr80;
+    width: 85.6mm;
+    height: 54mm;
+    overflow: hidden;
+    break-after: page;
+    page-break-after: always;
+  }
+  .cr80-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+  .cr80-page .cr80-face {
+    border-radius: 0 !important;
+  }
+}

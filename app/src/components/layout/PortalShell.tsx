@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { NotificationBell } from "./NotificationBell";
+import { VerifyEmailBanner } from "@/components/account/VerifyEmailBanner";
 import { Avatar } from "@/components/ui/Feedback";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Modal } from "@/components/ui/Modal";
@@ -220,6 +221,7 @@ export function PortalShell({
           </div>
         </header>
         <main id="portal-main-content" className="portal-content">
+          <VerifyEmailBanner />
           {children}
           <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-ink-200/60 pt-5 text-[12px] text-ink-400">
             <span>© {new Date().getFullYear()} Medora</span>

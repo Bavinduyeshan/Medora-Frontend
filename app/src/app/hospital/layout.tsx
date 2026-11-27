@@ -9,6 +9,7 @@ import {
   FileBarChart,
   CalendarDays,
   Clock3,
+  KeyRound,
 } from "lucide-react";
 import { RequireRole } from "@/components/layout/RequireRole";
 import { PortalShell } from "@/components/layout/PortalShell";
@@ -32,9 +33,15 @@ const NAV_ITEMS = [
   { label: "Reports", href: "/hospital/reports", icon: FileBarChart },
 ];
 
+const SECURITY_ITEM = {
+  label: "Account Security",
+  href: "/hospital/security",
+  icon: KeyRound,
+};
+
 const STAFF_ROUTES = {
-  RECEPTIONIST: ["/hospital", "/hospital/appointments"],
-  LAB_TECHNICIAN: ["/hospital", "/hospital/lab-reports"],
+  RECEPTIONIST: ["/hospital", "/hospital/appointments", "/hospital/security"],
+  LAB_TECHNICIAN: ["/hospital", "/hospital/lab-reports", "/hospital/security"],
 };
 
 function HospitalGate({ children }: { children: React.ReactNode }) {
@@ -60,6 +67,7 @@ function HospitalGate({ children }: { children: React.ReactNode }) {
           href: "/hospital/hours",
           icon: Clock3,
         },
+        SECURITY_ITEM,
       ]
     : [
         NAV_ITEMS[0],
@@ -74,6 +82,7 @@ function HospitalGate({ children }: { children: React.ReactNode }) {
               href: "/hospital/lab-reports",
               icon: FileBarChart,
             },
+        SECURITY_ITEM,
       ];
   const {
     data: tenant,

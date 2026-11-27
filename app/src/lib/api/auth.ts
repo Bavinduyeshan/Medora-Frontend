@@ -2,7 +2,9 @@ import { adapters } from "./adapters";
 import { http, unwrap } from "../http";
 import { sessionCookies } from "../sessionCookies";
 import type {
+  AuthSessionDto,
   AuthTokensDto,
+  ChangePasswordPayload,
   LoginPayload,
   RegisterPayload,
   UserDto,
@@ -43,4 +45,33 @@ export const authApi = {
     ),
 
   me: () => unwrap<UserDto>(http.get("/api/users/me"), adapters.user),
+
+  // ---- v2 §1 -------------------------------------------------------------
+  /** Returns a fresh token pair (new session); every other session is revoked. */
+  changePassword: (payload: ChangePasswordPayload) =>
+    unwrap<AuthTokensDto>(
+      http.post("/api/auth/change-password", payload),
+      adapters.auth,
+    ),
+
+  sessions: () =>
+    unwrap<AuthSessionDto[]>(http.get("/api/auth/sessions"), adapters.session),
+
+  revokeSession: (sessionId: string) =>
+    unwrap<void>(
+      http.delete(`/api/auth/sessions/${encodeURIComponent(sessionId)}`),
+    ),
+
+  logoutAll: () => unwrap<void>(http.post("/api/auth/logout-all")),
+
+  /** Public; always 200 (no account enumeration). */
+  resendVerification: (email: string) =>
+    unwrap<void>(http.post("/api/auth/resend-verification", { email })),
+
+  /** Public; sets the password and returns a signed-in token pair. */
+  acceptInvite: (token: string, newPassword: string) =>
+    unwrap<AuthTokensDto>(
+      http.post("/api/auth/accept-invite", { token, newPassword }),
+      adapters.auth,
+    ),
 };

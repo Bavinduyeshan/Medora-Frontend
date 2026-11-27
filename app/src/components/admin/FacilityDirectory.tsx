@@ -5,9 +5,16 @@ import { tenantsApi } from "@/lib/api/tenants";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { ErrorState, Spinner } from "@/components/ui/Feedback";
+import {
+  TenantReviewModal,
+  ViewLicenceButton,
+} from "@/components/admin/TenantReview";
+import type { TenantDto } from "@/types/api";
 export function FacilityDirectory() {
   const [page, setPage] = useState(0);
   const [copied, setCopied] = useState("");
+  const [suspending, setSuspending] = useState<TenantDto | null>(null);
+  const [approving, setApproving] = useState<TenantDto | null>(null);
   const query = useQuery({
     queryKey: ["facility-directory", page],
     queryFn: () => tenantsApi.list(page, 20),
@@ -38,20 +45,46 @@ export function FacilityDirectory() {
               </Badge>
             </div>
             <p className="break-all text-sm text-ink-500">{t.id}</p>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(t.id);
-                  setCopied(t.id);
-                } catch {
-                  setCopied("");
-                }
-              }}
-            >
-              {copied === t.id ? "Copied" : "Copy facility ID"}
-            </Button>
+            {t.reviewNote && (
+              <p className="rounded-lg bg-ink-50 p-2 text-sm text-ink-600">
+                Review note: {t.reviewNote}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <ViewLicenceButton tenant={t} />
+              {t.status === "APPROVED" && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setSuspending(t)}
+                >
+                  Suspend
+                </Button>
+              )}
+              {(t.status === "SUSPENDED" || t.status === "REJECTED") && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setApproving(t)}
+                >
+                  Approve
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(t.id);
+                    setCopied(t.id);
+                  } catch {
+                    setCopied("");
+                  }
+                }}
+              >
+                {copied === t.id ? "Copied" : "Copy facility ID"}
+              </Button>
+            </div>
           </div>
         ))}
       </div>
@@ -75,6 +108,20 @@ export function FacilityDirectory() {
             Next
           </Button>
         </div>
+      )}
+      {suspending && (
+        <TenantReviewModal
+          tenant={suspending}
+          action="suspend"
+          onClose={() => setSuspending(null)}
+        />
+      )}
+      {approving && (
+        <TenantReviewModal
+          tenant={approving}
+          action="approve"
+          onClose={() => setApproving(null)}
+        />
       )}
     </section>
   );

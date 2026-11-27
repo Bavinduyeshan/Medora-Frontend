@@ -1,6 +1,7 @@
 import { adapters } from "./adapters";
 import { http, unwrap } from "../http";
 import type {
+  FileUrlDto,
   DepartmentDto,
   PageResponse,
   ScheduleDayDto,
@@ -27,8 +28,28 @@ export const tenantsApi = {
       adapters.tenant,
     ),
 
-  approve: (id: string) =>
-    unwrap<TenantDto>(http.put(`/api/tenants/${id}/approve`), adapters.tenant),
+  /** v2 §9 — public licence upload; returns an id for `licenceUploadId`. */
+  uploadLicence: (file: File | Blob) => {
+    const form = new FormData();
+    form.append("file", file);
+    return unwrap<{ uploadId: string }>(
+      http.post("/api/tenants/request/licence", form, {
+        headers: { "Content-Type": "multipart/form-data" },
+        timeout: 120_000,
+      }),
+    );
+  },
+
+  licenceUrl: (id: string) =>
+    unwrap<FileUrlDto>(http.get(`/api/tenants/${id}/licence-url`)),
+
+  approve: (id: string, note?: string) =>
+    unwrap<TenantDto>(
+      http.put(`/api/tenants/${id}/approve`, {
+        note: note?.trim() || undefined,
+      }),
+      adapters.tenant,
+    ),
 
   reject: (id: string, reason: string) =>
     unwrap<TenantDto>(

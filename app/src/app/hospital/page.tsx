@@ -29,8 +29,10 @@ import {
   EmptyState,
 } from "@/components/ui/Feedback";
 import { Badge } from "@/components/ui/Badge";
+import { AppointmentStatusBadge } from "@/components/appointments/status";
 import { Button } from "@/components/ui/Button";
 import { formatDateTime } from "@/lib/utils";
+import { ViewLicenceButton } from "@/components/admin/TenantReview";
 
 function HospitalAdminDashboard() {
   const { user } = useAuth();
@@ -50,7 +52,7 @@ function HospitalAdminDashboard() {
   const pendingRequests =
     affiliations?.filter((a) => a.status === "PENDING").length ?? 0;
   const upcoming = appointments
-    ?.filter((a) => a.status === "SCHEDULED" || a.status === "RESCHEDULED")
+    ?.filter((a) => ["SCHEDULED", "RESCHEDULED", "ARRIVED"].includes(a.status))
     .sort(
       (a, b) =>
         new Date(a.appointmentStart).getTime() -
@@ -153,7 +155,7 @@ function HospitalAdminDashboard() {
                       </p>
                     </div>
                   </div>
-                  <Badge tone="brand">{a.status}</Badge>
+                  <AppointmentStatusBadge status={a.status} />
                 </div>
               ))}
             </div>
@@ -183,6 +185,13 @@ function HospitalAdminDashboard() {
             <div className="rounded-2xl border border-brand-100 bg-brand-50 p-4 text-sm font-bold text-brand-700">
               Registration No. {tenant?.registrationNumber || "-"}
             </div>
+            {tenant?.reviewNote && (
+              <p className="rounded-2xl bg-ink-50 p-4 text-sm text-ink-600">
+                <span className="font-semibold text-ink-800">Review note:</span>{" "}
+                {tenant.reviewNote}
+              </p>
+            )}
+            {tenant && <ViewLicenceButton tenant={tenant} />}
           </CardContent>
         </Card>
       </div>

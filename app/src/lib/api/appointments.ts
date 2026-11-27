@@ -2,7 +2,11 @@ import { doctorsApi } from "./doctors";
 import { tenantsApi } from "./tenants";
 import { adapters } from "./adapters";
 import { http, unwrap } from "../http";
-import type { AppointmentCreatePayload, AppointmentDto } from "../../types/api";
+import type {
+  AppointmentCreatePayload,
+  AppointmentDto,
+  AvailabilityDay,
+} from "../../types/api";
 
 async function labelledAppointments(
   promise: Promise<AppointmentDto[]>,
@@ -42,9 +46,55 @@ async function labelledAppointments(
 }
 
 export const appointmentsApi = {
-  create: (payload: AppointmentCreatePayload) =>
+  /**
+   * v2 §7 — pass one Idempotency-Key per booking attempt (reuse it when
+   * retrying the same attempt) so a replay returns the same appointment.
+   */
+  create: (payload: AppointmentCreatePayload, idempotencyKey?: string) =>
     unwrap<AppointmentDto>(
-      http.post("/api/appointments", payload),
+      http.post(
+        "/api/appointments",
+        payload,
+        idempotencyKey
+          ? { headers: { "Idempotency-Key": idempotencyKey.slice(0, 100) } }
+          : undefined,
+      ),
+      adapters.appointment,
+    ),
+
+  availability: (params: {
+    doctorId: string;
+    tenantId: string;
+    from: string;
+    days?: number;
+  }) =>
+    unwrap<AvailabilityDay[]>(
+      http.get("/api/appointments/availability", {
+        params: {
+          doctorId: params.doctorId,
+          tenantId: params.tenantId,
+          from: params.from,
+          days: Math.min(31, Math.max(1, params.days ?? 14)),
+        },
+      }),
+      (value) =>
+        Array.isArray(value)
+          ? value.map((day) => ({
+              ...day,
+              slots: Array.isArray(day?.slots) ? day.slots : [],
+            }))
+          : [],
+    ),
+
+  checkIn: (id: string) =>
+    unwrap<AppointmentDto>(
+      http.put(`/api/appointments/${id}/check-in`),
+      adapters.appointment,
+    ),
+
+  noShow: (id: string) =>
+    unwrap<AppointmentDto>(
+      http.put(`/api/appointments/${id}/no-show`),
       adapters.appointment,
     ),
 

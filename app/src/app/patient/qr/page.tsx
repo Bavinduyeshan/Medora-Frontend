@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { RefreshCcw, ShieldCheck, History } from "lucide-react";
 import { toast } from "sonner";
@@ -46,6 +47,17 @@ export default function PatientQrPage() {
         title="My QR Code"
         description="Present this at any Medora-affiliated facility for instant, secure identification."
       />
+
+      <p className="rounded-2xl border border-brand-100 bg-brand-50/70 p-4 text-sm text-ink-700">
+        New: your{" "}
+        <Link
+          href="/patient/emergency-card"
+          className="font-semibold text-brand-700 underline"
+        >
+          Medora emergency card
+        </Link>{" "}
+        works at facilities too, and lets anyone help you in an emergency.
+      </p>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-1">

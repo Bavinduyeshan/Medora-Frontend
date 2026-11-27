@@ -116,3 +116,18 @@ export function roleLabel(role?: string | null): string {
   };
   return role ? map[role] || formatEnum(role) : '—';
 }
+
+/**
+ * Human label for a guardian relationship. The mobile app stores tokens such
+ * as "MOTHER" or "LEGAL_GUARDIAN"; the portal stores free text. Tokens become
+ * sentence case, free text is shown as typed.
+ */
+export function relationshipLabel(value?: string | null): string {
+  const v = (value ?? "").trim();
+  if (!v) return "";
+  if (/^[A-Z][A-Z_]*$/.test(v)) {
+    const words = v.toLowerCase().split("_").filter(Boolean).join(" ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+  return v;
+}

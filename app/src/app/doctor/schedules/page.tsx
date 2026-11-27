@@ -10,6 +10,7 @@ import { doctorsApi } from "@/lib/api/doctors";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { PageHeader, ErrorState, Spinner } from "@/components/ui/Feedback";
+import { ScheduleExceptions } from "@/components/doctor/ScheduleExceptions";
 const DAYS = [
   "Sunday",
   "Monday",
@@ -197,6 +198,12 @@ export default function SchedulesPage() {
           Save schedule
         </Button>
       </form>
+      {doctor && (
+        <ScheduleExceptions
+          doctorId={doctor.id}
+          affiliations={affiliations.data ?? []}
+        />
+      )}
     </div>
   );
 }

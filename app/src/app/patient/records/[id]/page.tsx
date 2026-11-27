@@ -15,7 +15,9 @@ import {
   Activity,
   Pill,
   FlaskConical,
+  History,
 } from "lucide-react";
+import { AmendmentList } from "@/components/medical/RecordAmendments";
 import { medicalApi } from "@/lib/api/medical";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -46,6 +48,11 @@ export default function RecordDetailPage({
   const { data: labReports } = useQuery({
     queryKey: ["record-lab-reports", id],
     queryFn: () => medicalApi.recordLabReports(id),
+  });
+  const amendments = useQuery({
+    queryKey: ["record-amendments", id],
+    queryFn: () => medicalApi.recordAmendments(id),
+    enabled: record?.status === "AMENDED",
   });
 
   if (isLoading)
@@ -239,6 +246,27 @@ export default function RecordDetailPage({
           </div>
         </CardContent>
       </Card>
+
+      {record.status === "AMENDED" && (
+        <Card className="border-brand-100/70">
+          <div className="flex items-center gap-2 border-b border-ink-100 px-6 py-5">
+            <History className="h-4 w-4 text-brand-600" />
+            <h3 className="text-base font-semibold text-ink-950">
+              Amendment history
+            </h3>
+          </div>
+          <CardContent>
+            {amendments.isLoading && <Spinner />}
+            {amendments.error && (
+              <ErrorState
+                message={amendments.error.message}
+                onRetry={() => amendments.refetch()}
+              />
+            )}
+            {amendments.data && <AmendmentList amendments={amendments.data} />}
+          </CardContent>
+        </Card>
+      )}
 
       <Card className="border-brand-100/70">
         <div className="flex items-center gap-2 border-b border-ink-100 px-6 py-5">

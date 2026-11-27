@@ -15,7 +15,12 @@ import { authApi } from "@/lib/api/auth";
 import { registerSessionExpiredHandler } from "@/lib/http";
 import { sessionCookies } from "@/lib/sessionCookies";
 import { roleHomePath } from "@/lib/utils";
-import type { LoginPayload, RegisterPayload, UserDto } from "@/types/api";
+import type {
+  AuthTokensDto,
+  LoginPayload,
+  RegisterPayload,
+  UserDto,
+} from "@/types/api";
 
 interface AuthContextValue {
   user: UserDto | null;
@@ -24,6 +29,10 @@ interface AuthContextValue {
   register: (payload: RegisterPayload) => Promise<UserDto>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  /** Sign in with a token pair issued elsewhere (e.g. accept-invite). */
+  startSession: (tokens: AuthTokensDto) => Promise<UserDto>;
+  /** Persist a rotated pair for the same account (e.g. after change-password). */
+  replaceTokens: (tokens: AuthTokensDto) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -80,6 +89,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, [router, clearPrivateState]);
 
+  const startSession = useCallback(
+    async (tokens: AuthTokensDto) => {
+      clearPrivateState();
+      sessionCookies.setAccessToken(tokens.accessToken);
+      const me = tokens.user ?? (await authApi.me());
+      sessionCookies.setSession({
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        role: me.role,
+        userId: me.id,
+      });
+      setUser(me);
+      setStatus("authenticated");
+      return me;
+    },
+    [clearPrivateState],
+  );
+
+  const replaceTokens = useCallback((tokens: AuthTokensDto) => {
+    if (!tokens?.accessToken || !tokens.refreshToken) return;
+    sessionCookies.setTokens(tokens);
+  }, []);
+
   const login = useCallback(
     async (payload: LoginPayload) => {
       const tokens = await authApi.login(payload);
@@ -129,8 +161,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [router, clearPrivateState]);
 
   const value = useMemo(
-    () => ({ user, status, login, register, logout, refreshUser: hydrate }),
-    [user, status, login, register, logout, hydrate],
+    () => ({
+      user,
+      status,
+      login,
+      register,
+      logout,
+      refreshUser: hydrate,
+      startSession,
+      replaceTokens,
+    }),
+    [
+      user,
+      status,
+      login,
+      register,
+      logout,
+      hydrate,
+      startSession,
+      replaceTokens,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -17,6 +17,17 @@ export const reportsApi = {
       http.get(`/api/reports/patient/${patientId}`),
       adapters.report,
     ),
+  /** v2 §10 — CSV / JSON file of a COMPLETED report. */
+  export: async (id: string, format: "csv" | "json") => {
+    const res = await http.get<Blob>(`/api/reports/${id}/export`, {
+      params: { format },
+      responseType: "blob",
+    });
+    return {
+      blob: res.data,
+      disposition: res.headers?.["content-disposition"] as string | undefined,
+    };
+  },
   byRequester: (userId: string) =>
     unwrap<ReportDto[]>(
       http.get(`/api/reports/requested-by/${userId}`),

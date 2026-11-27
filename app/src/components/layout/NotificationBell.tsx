@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Bell, CheckCheck } from "lucide-react";
 import {
+  useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useMyNotifications,
   useUnreadNotificationCount,
@@ -11,6 +12,7 @@ import {
 import { timeAgo, cn } from "@/lib/utils";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/Feedback";
 import { Modal } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/Button";
 
 export function NotificationBell() {
   const router = useRouter();
@@ -23,6 +25,10 @@ export function NotificationBell() {
     refetch,
   } = useMyNotifications();
   const markRead = useMarkNotificationRead();
+  const markAll = useMarkAllNotificationsRead();
+  const hasUnread =
+    !!unreadCount ||
+    !!notifications?.content.some((item) => item.status !== "READ");
   return (
     <>
       <button
@@ -67,6 +73,27 @@ export function NotificationBell() {
             title="You’re all caught up"
             description="New updates from your care team will appear here."
           />
+        )}
+        {hasUnread && !error && (
+          <div className="mb-3 flex justify-end">
+            <Button
+              size="sm"
+              variant="ghost"
+              loading={markAll.isPending}
+              icon={<CheckCheck className="h-4 w-4" />}
+              onClick={() => markAll.mutate()}
+            >
+              Mark all as read
+            </Button>
+          </div>
+        )}
+        {markAll.isError && (
+          <p
+            role="alert"
+            className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
+          >
+            Couldn’t mark your updates as read. Please try again.
+          </p>
         )}
         {markRead.isError && (
           <p

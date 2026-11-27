@@ -2,7 +2,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   FilePlus,
@@ -11,9 +11,22 @@ import {
   Building2,
   AlertCircle,
   HeartPulse,
+  History,
+  PencilLine,
+  ShieldAlert,
 } from "lucide-react";
 import { patientsApi } from "@/lib/api/patients";
-import { useFullPatientHistory } from "@/hooks/useDoctorData";
+import { useCurrentDoctor, useFullPatientHistory } from "@/hooks/useDoctorData";
+import {
+  BreakGlassModal,
+  isCareRelationshipError,
+} from "@/components/medical/BreakGlassModal";
+import {
+  AmendmentHistoryModal,
+  AmendRecordModal,
+} from "@/components/medical/RecordAmendments";
+import { PrescriptionPanel } from "@/components/medical/PrescriptionPanel";
+import type { MedicalRecordDto } from "@/types/api";
 import { useActiveWorkspace } from "@/hooks/useActiveWorkspace";
 import { LabReportWorkspace } from '@/components/medical/LabReportWorkspace';
 import { NewDiagnosisModal } from "@/components/doctor/NewDiagnosisModal";
@@ -36,7 +49,12 @@ export default function DoctorPatientPage({
 }) {
   const { patientId } = use(params);
   const { activeTenantId } = useActiveWorkspace();
+  const { data: doctor } = useCurrentDoctor();
+  const qc = useQueryClient();
   const [newRecordOpen, setNewRecordOpen] = useState(false);
+  const [breakGlassOpen, setBreakGlassOpen] = useState(false);
+  const [amending, setAmending] = useState<MedicalRecordDto | null>(null);
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
 
   const {
     data: patient,
@@ -47,13 +65,55 @@ export default function DoctorPatientPage({
     queryKey: ["patient-lookup", patientId],
     queryFn: () => patientsApi.getById(patientId),
   });
-  const { data: history, isLoading: historyLoading } =
-    useFullPatientHistory(patientId);
+  const {
+    data: history,
+    isLoading: historyLoading,
+    error: historyError,
+    refetch: refetchHistory,
+  } = useFullPatientHistory(patientId);
+  const noCareRelationship = isCareRelationshipError(historyError);
+  const refreshClinical = () =>
+    qc.invalidateQueries({
+      predicate: (q) => q.queryKey.some((k) => k === patientId),
+    });
 
   if (isLoading)
     return (
       <div className="flex justify-center py-20">
         <Spinner />
+      </div>
+    );
+  if (isCareRelationshipError(error))
+    return (
+      <div className="space-y-4">
+        <div
+          role="alert"
+          className="flex flex-col gap-4 rounded-2xl border-2 border-amber-200 bg-amber-50 p-5 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-sm leading-6 text-amber-900">
+            {(error as ApiError).message ||
+              "No care relationship with this patient."}{" "}
+            Scan their card at your facility, or request emergency access.
+          </p>
+          <Button
+            variant="danger"
+            className="shrink-0"
+            icon={<ShieldAlert className="h-4 w-4" />}
+            onClick={() => setBreakGlassOpen(true)}
+          >
+            Emergency access
+          </Button>
+        </div>
+        <BreakGlassModal
+          isOpen={breakGlassOpen}
+          onClose={() => setBreakGlassOpen(false)}
+          patientId={patientId}
+          tenantId={activeTenantId}
+          onGranted={() => {
+            void refetch();
+            void refreshClinical();
+          }}
+        />
       </div>
     );
   if (error || !patient)
@@ -118,18 +178,47 @@ export default function DoctorPatientPage({
         </div>
       )}
 
+      {noCareRelationship && (
+        <div
+          role="alert"
+          className="flex flex-col gap-4 rounded-2xl border-2 border-amber-200 bg-amber-50 p-5 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-amber-700" aria-hidden="true" />
+            <div>
+              <p className="font-semibold text-amber-900">No care relationship with this patient</p>
+              <p className="mt-1 text-sm leading-6 text-amber-800">
+                Scan their Medora card at your facility to open their records. In an
+                emergency, you can request time-limited access with a reason.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="danger"
+            className="shrink-0"
+            icon={<ShieldAlert className="h-4 w-4" />}
+            onClick={() => setBreakGlassOpen(true)}
+          >
+            Emergency access
+          </Button>
+        </div>
+      )}
+
       <Card className="border-brand-100/70">
         <div className="flex items-center gap-2 border-b border-ink-100 px-6 py-5">
           <FileText className="h-4 w-4 text-brand-600" />
           <h3 className="text-base font-semibold text-ink-950">Care history</h3>
         </div>
         <CardContent>
+          {historyError && !noCareRelationship && (
+            <ErrorState message={historyError.message} onRetry={() => refetchHistory()} />
+          )}
           {historyLoading && (
             <div className="flex justify-center py-10">
               <Spinner />
             </div>
           )}
-          {!historyLoading && (!history || history.length === 0) && (
+          {!historyLoading && !historyError && (!history || history.length === 0) && (
             <EmptyState
               title="No prior records"
               description="This will be the patient's first record in Medora."
@@ -165,13 +254,60 @@ export default function DoctorPatientPage({
                     Concern: {r.chiefComplaint}
                   </p>
                 )}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {doctor && r.doctorId === doctor.id && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      icon={<PencilLine className="h-3.5 w-3.5" />}
+                      disabled={!activeTenantId}
+                      onClick={() => setAmending(r)}
+                    >
+                      Amend
+                    </Button>
+                  )}
+                  {r.status === "AMENDED" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={<History className="h-3.5 w-3.5" />}
+                      onClick={() => setHistoryFor(r.id)}
+                    >
+                      Amendment history
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
         </CardContent>
       </Card>
 
-      <LabReportWorkspace patientId={patientId} />
+      {!noCareRelationship && (
+        <>
+          <PrescriptionPanel patientId={patientId} doctorId={doctor?.id} />
+          <LabReportWorkspace patientId={patientId} />
+        </>
+      )}
+      <BreakGlassModal
+        isOpen={breakGlassOpen}
+        onClose={() => setBreakGlassOpen(false)}
+        patientId={patientId}
+        tenantId={activeTenantId}
+        onGranted={refreshClinical}
+      />
+      {amending && (
+        <AmendRecordModal
+          key={amending.id}
+          record={amending}
+          onClose={() => setAmending(null)}
+        />
+      )}
+      <AmendmentHistoryModal
+        recordId={historyFor}
+        isOpen={!!historyFor}
+        onClose={() => setHistoryFor(null)}
+      />
       <NewDiagnosisModal
         isOpen={newRecordOpen}
         onClose={() => setNewRecordOpen(false)}

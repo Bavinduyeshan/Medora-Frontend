@@ -33,6 +33,13 @@ export const notificationsApi = {
     return data.unreadCount ?? 0;
   },
 
+  markAllRead: async () => {
+    const data = await unwrap<{ updated?: number } | null>(
+      http.put("/api/notifications/read-all"),
+    );
+    return data?.updated ?? 0;
+  },
+
   markRead: (id: string) =>
     unwrap<NotificationDto>(
       http.put(`/api/notifications/${id}/read`),

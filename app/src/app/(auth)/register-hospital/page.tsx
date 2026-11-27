@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { tenantsApi } from "@/lib/api/tenants";
+import { labFileProblem } from "@/lib/api/medical";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { ApiError } from "@/lib/http";
@@ -47,6 +48,9 @@ export default function RegisterHospitalPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [licence, setLicence] = useState<File | null>(null);
+  const [licenceError, setLicenceError] = useState("");
+  const licenceId = useId();
 
   const set = <K extends keyof TenantRequestPayload>(
     key: K,
@@ -58,7 +62,25 @@ export default function RegisterHospitalPage() {
     setLoading(true);
     setError(null);
     try {
-      await tenantsApi.requestRegistration(form);
+      let licenceUploadId: string | undefined;
+      if (licence) {
+        try {
+          licenceUploadId = (await tenantsApi.uploadLicence(licence)).uploadId;
+        } catch (err) {
+          throw new ApiError(
+            err instanceof ApiError && err.status === 413
+              ? "The licence file must be 10 MB or smaller."
+              : err instanceof ApiError && err.status === 415
+                ? "The licence must be a PDF, PNG or JPEG file."
+                : "We couldn’t upload your licence. Try again, or submit without it.",
+          );
+        }
+      }
+      await tenantsApi.requestRegistration({
+        ...form,
+        licenseDocumentUrl: form.licenseDocumentUrl || undefined,
+        licenceUploadId,
+      });
       setSubmitted(true);
     } catch (err) {
       setError(
@@ -247,9 +269,41 @@ export default function RegisterHospitalPage() {
           </div>
         </Field>
 
+        <div className="space-y-2">
+          <label
+            htmlFor={licenceId}
+            className="block text-sm font-medium text-ink-700"
+          >
+            Operating licence
+          </label>
+          <input
+            id={licenceId}
+            type="file"
+            accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg"
+            aria-describedby={`${licenceId}-hint`}
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              const problem = file ? labFileProblem(file) : null;
+              setLicenceError(problem ?? "");
+              setLicence(problem ? null : file);
+              if (problem) e.target.value = "";
+            }}
+            className="block w-full min-w-0 text-sm text-ink-700 file:mr-4 file:h-11 file:rounded-lg file:border-0 file:bg-brand-50 file:px-4 file:font-medium file:text-brand-700 hover:file:bg-brand-100"
+          />
+          <p id={`${licenceId}-hint`} className="text-xs text-ink-500">
+            Optional. PDF, PNG or JPEG up to 10 MB. Only Medora reviewers can
+            open it.
+          </p>
+          {licenceError && (
+            <p role="alert" className="text-xs font-medium text-rose-600">
+              {licenceError}
+            </p>
+          )}
+        </div>
+
         <Field
-          label="License document URL"
-          hint="Optional link to a hosted copy of your operating license"
+          label="Or link to a hosted licence"
+          hint="Optional link to a hosted copy of your operating licence"
         >
           <Input
             value={form.licenseDocumentUrl}

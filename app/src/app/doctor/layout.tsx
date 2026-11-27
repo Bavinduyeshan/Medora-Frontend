@@ -6,6 +6,7 @@ import {
   Building2,
   UserRound,
   Clock3,
+  KeyRound,
 } from "lucide-react";
 import { RequireRole } from "@/components/layout/RequireRole";
 import { PortalShell } from "@/components/layout/PortalShell";
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { label: "Schedules", href: "/doctor/schedules", icon: Clock3 },
   { label: "Affiliations", href: "/doctor/affiliations", icon: Building2 },
   { label: "Profile", href: "/doctor/profile", icon: UserRound },
+  { label: "Account Security", href: "/doctor/security", icon: KeyRound },
 ];
 
 function DoctorGate({ children }: { children: React.ReactNode }) {

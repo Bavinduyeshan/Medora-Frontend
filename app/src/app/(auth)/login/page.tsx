@@ -3,7 +3,13 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, ArrowRight, Mail, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Lock,
+  Mail,
+  ShieldCheck,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/Button";
@@ -20,12 +26,14 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [locked, setLocked] = useState(false);
   const sessionExpired = params.get("reason") === "session-expired";
   const nextPath = params.get("next");
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setLoading(true);
     setError(null);
+    setLocked(false);
     try {
       const user = await login({ email, password });
       toast.success(`Welcome back, ${user.username}`);
@@ -36,10 +44,17 @@ function LoginForm() {
           : home,
       );
     } catch (err) {
+      const isLocked = err instanceof ApiError && err.status === 423;
+      setLocked(isLocked);
       setError(
-        err instanceof ApiError
-          ? err.message
-          : "Unable to sign in. Please try again.",
+        isLocked
+          ? err.message ||
+              "Too many failed sign-in attempts. Try again in a few minutes."
+          : err instanceof ApiError && err.status === 429
+            ? "Too many attempts from this device. Please wait a moment and try again."
+            : err instanceof ApiError
+              ? err.message
+              : "Unable to sign in. Please try again.",
       );
     } finally {
       setLoading(false);
@@ -97,7 +112,29 @@ function LoginForm() {
             Forgot password?
           </Link>
         </div>
-        {error && (
+        {error && locked && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          >
+            <Lock size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Account temporarily locked</p>
+              <p className="mt-1">{error}</p>
+              <p className="mt-1">
+                Forgot your password?{" "}
+                <Link
+                  href="/forgot-password"
+                  className="font-semibold underline"
+                >
+                  Reset it
+                </Link>
+                .
+              </p>
+            </div>
+          </div>
+        )}
+        {error && !locked && (
           <p
             role="alert"
             className="rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700"

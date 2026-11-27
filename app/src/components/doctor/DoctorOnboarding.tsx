@@ -1,4 +1,5 @@
 "use client";
+import { SlmcBadge } from "@/components/doctor/SlmcBadge";
 
 import { useState } from "react";
 import { toast } from "sonner";
@@ -80,6 +81,11 @@ export function DoctorOnboarding({
               ? "Your clinical profile"
               : "Complete your clinical profile"}
           </h1>
+          {initialData && (
+            <div className="mt-4">
+              <SlmcBadge doctor={initialData} />
+            </div>
+          )}
           <p className="mt-4 text-sm leading-7 text-white/80">
             Add your professional details so facilities can recognize your
             credentials and invite you to their care teams.

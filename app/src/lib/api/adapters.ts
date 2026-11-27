@@ -28,6 +28,9 @@ function entity(key: string, extra: (data: Row) => Row = () => ({})) {
     return { ...data, id: data[key] ?? data.id, ...extra(data) };
   });
 }
+const emergencyCardAdapter = entity("cardId", (d) => ({
+  scanCount: d.scanCount ?? 0,
+}));
 export const adapters = {
   user: entity("userId"),
   patient: entity("patientId"),
@@ -51,12 +54,13 @@ export const adapters = {
       : [],
   })),
   lab: entity("labReportId", (d) => ({
-    title: d.reportFilename ?? d.reportType ?? d.title,
+    title: d.reportFilename ?? d.title ?? d.fileName ?? d.reportType,
     type: d.reportType ?? d.type,
     fileUrl: d.reportUrl ?? d.fileUrl,
     resultsSummary: d.notes ?? d.resultsSummary,
     reportedAt: d.uploadedAt ?? d.testDate ?? d.reportedAt,
     flagged: d.flagged ?? false,
+    hasFile: d.hasFile ?? false,
   })),
   disease: entity("diseaseId"),
   appointment: entity("appointmentId"),
@@ -72,6 +76,33 @@ export const adapters = {
   scan: entity("scanId", (d) => ({
     scannedByUserId: d.scannedBy ?? d.scannedByUserId,
   })),
+  // ---- v2 contract DTOs ------------------------------------------------
+  session: entity("sessionId", (d) => ({ current: d.current === true })),
+  emergencyContact: entity("contactId", (d) => ({
+    primary: d.primary === true || d.isPrimary === true,
+    notifyOnScan: d.notifyOnScan === true,
+  })),
+  emergencyCard: emergencyCardAdapter,
+  cardScan: entity("scanId"),
+  accessGrant: entity("grantId"),
+  amendment: entity("amendmentId", (d) => ({
+    changes:
+      d.changes && typeof d.changes === "object" && !Array.isArray(d.changes)
+        ? d.changes
+        : {},
+  })),
+  scheduleException: entity("exceptionId"),
+  printQueueItem: collection((value): Row => {
+    const data = row(value);
+    const card: Row | null = data.card
+      ? row(emergencyCardAdapter(data.card))
+      : null;
+    return { ...data, card, id: card?.cardId ?? card?.id ?? data.id };
+  }),
+  printData(value: unknown): Row {
+    const d = row(value);
+    return { ...d, card: d.card ? emergencyCardAdapter(d.card) : d.card };
+  },
   auth(value: unknown) {
     const d = row(value);
     return {
@@ -87,6 +118,7 @@ export const adapters = {
               tenantId: d.tenantId ?? null,
               status: d.status,
               emailVerified: d.emailVerified ?? false,
+              invitePending: d.invitePending ?? false,
               createdAt: d.createdAt,
               updatedAt: d.updatedAt,
             })

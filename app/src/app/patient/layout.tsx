@@ -8,6 +8,9 @@ import {
   Pill,
   CalendarDays,
   QrCode,
+  KeyRound,
+  Siren,
+  IdCard,
 } from "lucide-react";
 import { RequireRole } from "@/components/layout/RequireRole";
 import { PortalShell } from "@/components/layout/PortalShell";
@@ -24,8 +27,11 @@ const NAV_ITEMS = [
   { label: "Prescriptions", href: "/patient/prescriptions", icon: Pill },
   { label: "Lab Reports", href: "/patient/lab-reports", icon: FlaskConical },
   { label: "Appointments", href: "/patient/appointments", icon: CalendarDays },
+  { label: "Emergency Card", href: "/patient/emergency-card", icon: IdCard },
+  { label: "Emergency Info", href: "/patient/emergency", icon: Siren },
   { label: "My QR Code", href: "/patient/qr", icon: QrCode },
   { label: "Profile", href: "/patient/profile", icon: UserRound },
+  { label: "Account Security", href: "/patient/security", icon: KeyRound },
 ];
 
 function PatientGate({ children }: { children: React.ReactNode }) {

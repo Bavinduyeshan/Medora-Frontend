@@ -10,11 +10,14 @@ import type { ApiEnvelope, AuthTokensDto } from "../types/api";
 export class ApiError extends Error {
   status?: number;
   code?: string;
-  constructor(message: string, status?: number, code?: string) {
+  /** Raw response body (e.g. the field map on 400, or a Blob for downloads). */
+  data?: unknown;
+  constructor(message: string, status?: number, code?: string, data?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.data = data;
   }
 }
 
@@ -41,6 +44,8 @@ http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 });
 
 // --- Single-flight refresh-token handling -----------------------------------
+const NO_REFRESH =
+  /\/api\/auth\/(login|register|refresh|logout|verify-email|forgot-password|reset-password|resend-verification|accept-invite)(\/|\?|$)/;
 let refreshPromise: Promise<string | null> | null = null;
 
 async function performRefresh(): Promise<string | null> {
@@ -79,7 +84,9 @@ http.interceptors.response.use(
     const originalRequest = error.config as
       (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
     const status = error.response?.status;
-    const isAuthEndpoint = originalRequest?.url?.includes("/api/auth/");
+    // Credential endpoints never trigger a refresh; session-management
+    // endpoints (sessions, change-password, logout-all) do.
+    const isAuthEndpoint = NO_REFRESH.test(originalRequest?.url ?? "");
 
     if (
       status === 401 &&
@@ -108,7 +115,9 @@ http.interceptors.response.use(
       (error.response?.data as { error?: string } | undefined)?.error ||
       error.message ||
       "Something went wrong. Please try again.";
-    return Promise.reject(new ApiError(message, status, error.code));
+    return Promise.reject(
+      new ApiError(message, status, error.code, error.response?.data),
+    );
   },
 );
 

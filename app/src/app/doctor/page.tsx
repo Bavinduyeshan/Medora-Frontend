@@ -33,7 +33,9 @@ import {
   Spinner,
 } from "@/components/ui/Feedback";
 import { Badge } from "@/components/ui/Badge";
+import { AppointmentStatusBadge } from "@/components/appointments/status";
 import { Button } from "@/components/ui/Button";
+import { SlmcBadge } from "@/components/doctor/SlmcBadge";
 import { fullName, formatDateTime } from "@/lib/utils";
 
 export default function DoctorDashboardPage() {
@@ -53,7 +55,7 @@ export default function DoctorDashboardPage() {
   const pendingCount =
     affiliations?.filter((a) => a.status === "PENDING").length ?? 0;
   const upcoming = appointments
-    ?.filter((a) => a.status === "SCHEDULED" || a.status === "RESCHEDULED")
+    ?.filter((a) => ["SCHEDULED", "RESCHEDULED", "ARRIVED"].includes(a.status))
     .sort(
       (a, b) =>
         new Date(a.appointmentStart).getTime() -
@@ -72,14 +74,30 @@ export default function DoctorDashboardPage() {
             : "Review patients, access shared profiles, and work inside approved facility teams."
         }
         actions={
-          <Button
-            icon={<QrCode className="h-4 w-4" />}
-            onClick={() => setScanOpen(true)}
-          >
-            Scan Patient QR
-          </Button>
+          <>
+            {doctor && <SlmcBadge doctor={doctor} />}
+            <Button
+              icon={<QrCode className="h-4 w-4" />}
+              onClick={() => setScanOpen(true)}
+            >
+              Scan patient card
+            </Button>
+          </>
         }
       />
+
+      {pendingCount > 0 && (
+        <Link
+          href="/doctor/affiliations"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900 hover:bg-amber-100"
+        >
+          <span>
+            You have {pendingCount} facility invitation
+            {pendingCount === 1 ? "" : "s"} waiting for your response.
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </Link>
+      )}
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
@@ -105,9 +123,9 @@ export default function DoctorDashboardPage() {
         />
         <StatCard
           icon={Clock3}
-          label="Pending Reviews"
+          label="Pending Invitations"
           value={pendingCount}
-          hint="credential checks"
+          hint="awaiting your response"
           tone="amber"
         />
       </div>
@@ -173,7 +191,7 @@ export default function DoctorDashboardPage() {
                       </p>
                     </div>
                   </div>
-                  <Badge tone="brand">{a.status}</Badge>
+                  <AppointmentStatusBadge status={a.status} />
                 </div>
               ))}
             </div>
@@ -242,12 +260,12 @@ export default function DoctorDashboardPage() {
             Before you review a patient
           </h3>
           <p className="mt-3 text-sm leading-7 text-white/70">
-            Use the patient’s QR token and select an active facility to begin a
-            consultation.
+            Scan the patient’s Medora card with your camera (or type its code)
+            from an active facility to begin a consultation.
           </p>
           <div className="mt-7 space-y-3">
             {[
-              "Confirm the patient’s QR identity",
+              "Scan the patient’s Medora card",
               "Select your current facility",
               "Review the patient’s care history",
             ].map((item) => (

@@ -151,6 +151,66 @@ const report = {
   createdAt: stamp,
   completedAt: stamp,
 };
+const card = {
+  cardId: "card-1",
+  patientId: ids.patient,
+  publicCode: "7Gk2PqX9aLm3Ns8T",
+  cardUrl: "http://127.0.0.1:3116/e/7Gk2PqX9aLm3Ns8T",
+  status: "ACTIVE",
+  printStatus: "ORDERED",
+  issuedAt: stamp,
+  scanCount: 2,
+  lastScannedAt: stamp,
+};
+const printData = {
+  card,
+  fullName: "Sample Patient",
+  patientRef: "MED-0001-2345",
+  bloodGroup: "O_POSITIVE",
+  allergyAlert: "Example allergy",
+  dateOfBirth: "1998-05-16",
+  photoUrl: null,
+  cardUrl: card.cardUrl,
+  primaryContactPhone: "+94000000001",
+};
+const contact = {
+  contactId: "contact-1",
+  name: "Sample Contact",
+  relationship: "Parent",
+  phone: "+94000000001",
+  altPhone: null,
+  address: "10 Example Lane",
+  primary: true,
+  notifyOnScan: true,
+  sortOrder: 0,
+};
+const settings = {
+  consentGiven: true,
+  consentGivenAt: stamp,
+  consentVersion: "2026-11",
+  showFullName: true,
+  showPhoto: true,
+  showAge: true,
+  showBloodGroup: true,
+  showAllergies: true,
+  showConditions: true,
+  showMedications: true,
+  showContacts: true,
+  showContactAddress: false,
+  showNicLast4: false,
+  showCity: false,
+  criticalMedications: "Example medication",
+  emergencyNotes: "",
+  organDonor: false,
+};
+const slotDay = (date) => ({
+  date,
+  slots: [
+    { start: `${date}T03:30:00Z`, end: `${date}T03:45:00Z`, available: false },
+    { start: `${date}T03:45:00Z`, end: `${date}T04:00:00Z`, available: true },
+    { start: `${date}T04:00:00Z`, end: `${date}T04:15:00Z`, available: true },
+  ],
+});
 const paged = (content) => ({
   content,
   totalElements: content.length,
@@ -216,13 +276,95 @@ const paged = (content) => ({
         const body = req.postDataJSON();
         requests.push({ path: p, method: m, body, headers: req.headers() });
         let data;
-        if (p === "/api/users/me") data = user;
+        if (p.endsWith("/export") && p.startsWith("/api/reports/"))
+          return route.fulfill({
+            status: 200,
+            headers: {
+              ...headers,
+              "access-control-expose-headers": "content-disposition",
+              "content-disposition": 'attachment; filename="facility-report.json"',
+            },
+            contentType: "application/json",
+            body: JSON.stringify(report.payload),
+          });
+        if (p === "/api/auth/sessions")
+          data = [
+            {
+              sessionId: "sess-1",
+              deviceName: null,
+              userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/130",
+              ipAddress: "127.0.0.1",
+              createdAt: stamp,
+              lastUsedAt: stamp,
+              current: true,
+            },
+            {
+              sessionId: "sess-2",
+              deviceName: "Medora app · Pixel",
+              ipAddress: "10.0.0.2",
+              createdAt: stamp,
+              lastUsedAt: stamp,
+              current: false,
+            },
+          ];
+        else if (p.startsWith("/api/auth/sessions/") && m === "DELETE")
+          data = null;
+        else if (p === "/api/appointments/availability")
+          data = [slotDay("2026-12-11"), slotDay("2026-12-12")];
+        else if (p.endsWith("/emergency-card/print-data")) data = printData;
+        else if (p.endsWith("/emergency-card/scans"))
+          data = paged([
+            { scanId: "cs-1", kind: "PUBLIC", scannedAt: stamp },
+            {
+              scanId: "cs-2",
+              kind: "CLINICAL",
+              scannedAt: stamp,
+              tenantId: ids.tenant,
+              tenantName: tenant.name,
+            },
+          ]);
+        else if (p.endsWith("/emergency-card")) data = card;
+        else if (p.endsWith("/access-grants"))
+          data = [
+            {
+              grantId: "grant-1",
+              patientId: ids.patient,
+              doctorUserId: ids.user,
+              reason: "Unconscious patient in emergency unit",
+              createdAt: stamp,
+              expiresAt: "2026-11-07T09:00:00Z",
+            },
+          ];
+        else if (p.endsWith("/emergency-contacts"))
+          data = m === "POST" ? { ...contact, ...body, contactId: "contact-2" } : [contact];
+        else if (p.endsWith("/emergency-settings"))
+          data = m === "PUT" ? { ...settings, ...body } : settings;
+        else if (p === "/api/patients/emergency-cards/print-queue")
+          data = paged([{ card, fullName: "Sample Patient", patientRef: "MED-0001-2345" }]);
+        else if (p.includes("/schedule-exceptions"))
+          data =
+            m === "POST"
+              ? { exceptionId: "exc-1", doctorId: ids.doctor, createdAt: stamp, ...body }
+              : [
+                  {
+                    exceptionId: "exc-0",
+                    doctorId: ids.doctor,
+                    tenantId: null,
+                    date: "2026-12-25",
+                    startTime: null,
+                    endTime: null,
+                    reason: "Holiday",
+                    createdAt: stamp,
+                  },
+                ];
+        else if (p.endsWith("/amendments")) data = [];
+        else if (p === "/api/users/me") data = user;
         else if (p === "/api/users/admin/create")
           data = {
-            accessToken: "staff-access",
-            refreshToken: "staff-refresh",
             ...user,
             userId: "staff-account",
+            status: "PENDING_VERIFICATION",
+            invitePending: !body.password,
           };
         else if (p === "/api/users")
           data = [
@@ -291,7 +433,7 @@ const paged = (content) => ({
           p === `/api/doctors/tenant/${ids.tenant}` ||
           p === "/api/doctors/search"
         )
-          data = [doctor];
+          data = [{ ...doctor, slmcVerified: true, slmcVerifiedAt: stamp }];
         else if (p.includes("/affiliations")) data = [affiliation];
         else if (p.includes("/schedules"))
           data = m === "POST" ? { ...schedule, ...body } : [schedule];
@@ -340,6 +482,7 @@ const paged = (content) => ({
                   },
                 ];
         else if (p === "/api/reports" && m === "POST") data = report;
+        else if (p === "/api/reports/report-1") data = report;
         else if (p.startsWith("/api/reports/")) data = [report];
         else if (p === "/api/audit/logs")
           data = paged([
@@ -384,6 +527,9 @@ const paged = (content) => ({
               "/patient/qr",
               "/patient/lab-reports",
               "/patient/profile",
+              "/patient/emergency",
+              "/patient/emergency-card",
+              "/patient/security",
             ]
           : role === "DOCTOR"
             ? [
@@ -392,6 +538,7 @@ const paged = (content) => ({
                 "/doctor/affiliations",
                 "/doctor/schedules",
                 "/doctor/profile",
+                "/doctor/security",
                 `/doctor/patients/${ids.patient}`,
               ]
             : role === "HOSPITAL_ADMIN"
@@ -402,12 +549,21 @@ const paged = (content) => ({
                   "/hospital/affiliations",
                   "/hospital/reports",
                   "/hospital/hours",
+                  "/hospital/security",
                 ]
               : role === "ADMIN"
-                ? ["/admin", "/admin/tenants", "/admin/users", "/admin/audit"]
+                ? [
+                    "/admin",
+                    "/admin/tenants",
+                    "/admin/users",
+                    "/admin/doctors",
+                    "/admin/print-queue",
+                    "/admin/audit",
+                    "/admin/security",
+                  ]
                 : role === "RECEPTIONIST"
-                  ? ["/hospital", "/hospital/appointments"]
-                  : ["/hospital", "/hospital/lab-reports"];
+                  ? ["/hospital", "/hospital/appointments", "/hospital/security"]
+                  : ["/hospital", "/hospital/lab-reports", "/hospital/security"];
       for (const path of paths) {
         await page.goto(base + path, { waitUntil: "networkidle" });
         await page.locator("#portal-main-content h1").first().waitFor();
@@ -437,25 +593,42 @@ const paged = (content) => ({
         await modal
           .getByLabel("Facility", { exact: false })
           .selectOption(ids.tenant);
-        await modal.getByLabel("Start time").fill("2026-12-11T10:00");
-        await modal.getByLabel("End time").fill("2026-12-11T10:30");
+        assert.equal(
+          await modal.getByLabel("Start time").count(),
+          0,
+          "patients must not type a free time",
+        );
+        await modal
+          .getByRole("group", { name: /^Times on/ })
+          .locator("button:not([disabled])")
+          .first()
+          .click();
         await modal.getByRole("button", { name: "Confirm booking" }).click();
         await modal.waitFor({ state: "hidden" });
+        const booking = requests.find(
+          (r) => r.path === "/api/appointments" && r.method === "POST",
+        );
+        assert(booking && booking.body.patientId === ids.patient);
+        assert.equal(booking.body.appointmentStart, "2026-12-11T03:45:00Z");
+        assert.match(booking.headers["idempotency-key"] || "", /^[0-9a-f-]{36}$/);
         assert(
           requests.some(
             (r) =>
-              r.path === "/api/appointments" &&
-              r.method === "POST" &&
-              r.body.patientId === ids.patient,
+              r.path === "/api/doctors" &&
+              r.method === "GET",
           ),
         );
-        result.flows.push("Patient books appointment");
+        result.flows.push("Patient books an available slot with an Idempotency-Key");
         await page
           .getByRole("button", { name: "Reschedule", exact: true })
           .first()
           .click();
-        await page.getByLabel("Start time").fill("2026-12-12T10:00");
-        await page.getByLabel("End time").fill("2026-12-12T10:30");
+        await page
+          .getByRole("dialog")
+          .getByRole("group", { name: /^Times on/ })
+          .locator("button:not([disabled])")
+          .first()
+          .click();
         await page.getByRole("button", { name: "Save new time" }).click();
         await page.getByRole("dialog").waitFor({ state: "hidden" });
         assert(
@@ -471,6 +644,7 @@ const paged = (content) => ({
         });
         await page
           .getByLabel("Facility", { exact: false })
+          .first()
           .selectOption(ids.tenant);
         await page.getByRole("button", { name: "Save schedule" }).click();
         await page.getByText("Availability saved.", { exact: true }).waitFor();
@@ -522,10 +696,10 @@ const paged = (content) => ({
           .waitFor();
         const download = page.waitForEvent("download");
         await page
-          .getByRole("button", { name: "Download report", exact: true })
+          .getByRole("button", { name: "Download JSON", exact: true })
           .click();
-        assert((await download).suggestedFilename().endsWith(".json"));
-        result.flows.push("Facility views and downloads structured report");
+        assert.equal((await download).suggestedFilename(), "facility-report.json");
+        result.flows.push("Facility downloads a report export");
         await page.goto(base + "/hospital/hours", { waitUntil: "networkidle" });
         await page.getByRole("button", { name: "Save opening hours" }).click();
         await page
@@ -549,29 +723,33 @@ const paged = (content) => ({
         const modal = page.getByRole("dialog");
         await modal.getByLabel("Username", { exact: false }).fill("newstaff");
         await modal
-          .getByLabel("Email", { exact: false })
+          .getByRole("textbox", { name: "Email" })
           .fill("staff@example.com");
-        await modal
-          .getByLabel("Temporary password", { exact: false })
-          .fill("Sample123");
+        assert.equal(
+          await modal.locator('input[type="password"]').count(),
+          0,
+          "invite mode is the default",
+        );
         await modal
           .getByLabel("Approved facility ID", { exact: false })
           .fill(ids.tenant);
         await modal
-          .getByRole("button", { name: "Create account", exact: true })
+          .getByRole("button", {
+            name: "Create account and send invite",
+            exact: true,
+          })
           .click();
         await modal.waitFor({ state: "hidden" });
-        assert(
-          requests.some(
-            (r) => r.path === "/api/users/admin/create" && r.method === "POST",
-          ),
+        const created = requests.find(
+          (r) => r.path === "/api/users/admin/create" && r.method === "POST",
         );
+        assert(created && !("password" in created.body));
         assert.equal(
           (await ctx.cookies()).find((c) => c.name === "hp_at").value,
           "mock-access",
         );
         result.flows.push(
-          "Admin creates linked staff account and retains own session",
+          "Admin invites a linked staff account and retains own session",
         );
       }
       if (role === "RECEPTIONIST" || role === "LAB_TECHNICIAN") {
@@ -591,10 +769,18 @@ const paged = (content) => ({
           waitUntil: "networkidle",
         });
         await page
-          .getByLabel("Patient QR token", { exact: false })
-          .fill("example-qr");
+          .getByLabel("Card code, card link or QR token", { exact: false })
+          .fill("https://medora.example/e/7Gk2PqX9aLm3Ns8T");
         await page
           .getByRole("button", { name: "Identify patient", exact: true })
+          .click();
+        await page.getByRole("status").filter({ hasText: "Patient identified" }).waitFor();
+        const scan = requests.find((r) => r.path === "/api/patients/qr/scan");
+        assert.equal(scan.body.cardCode, "7Gk2PqX9aLm3Ns8T");
+        assert.equal(scan.body.qrToken, undefined);
+        assert.equal(scan.body.tenantId, ids.tenant);
+        await page
+          .getByRole("button", { name: "Link a hosted file", exact: true })
           .click();
         await page
           .getByLabel("Report title", { exact: false })
@@ -701,6 +887,92 @@ const paged = (content) => ({
     result.flows.push(
       "Password recovery submits the token and validated password",
     );
+    const emergencyCalls = [];
+    const emergencyContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    await emergencyContext.route("**/api/**", async (route) => {
+      const request = route.request();
+      const p = new URL(request.url()).pathname;
+      emergencyCalls.push({ path: p, headers: request.headers() });
+      const code = p.split("/").pop();
+      const status = code === "UnknownCode00000" ? 404 : 200;
+      const data =
+        code === "LostCode00000000"
+          ? { status: "LOST", ambulanceNumber: "1990" }
+          : code === "NoConsent0000000"
+            ? { status: "ACTIVE", consentGiven: false, ambulanceNumber: "1990" }
+            : {
+                status: "ACTIVE",
+                consentGiven: true,
+                displayName: "Sample P.",
+                age: 28,
+                bloodGroup: "O_POSITIVE",
+                allergies: "Penicillin",
+                conditions: "Asthma",
+                criticalMedications: "Salbutamol inhaler",
+                contacts: [
+                  { name: "Sample Contact", relationship: "Parent", phone: "+94000000001" },
+                ],
+                ambulanceNumber: "1990",
+                issuer: "Medora",
+              };
+      await route.fulfill({
+        status,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify({ success: status === 200, data: status === 200 ? data : null }),
+      });
+    });
+    const emergencyPage = await emergencyContext.newPage();
+    emergencyPage.on("pageerror", (error) =>
+      result.failures.push(`Emergency: ${error.message}`),
+    );
+    const res = await emergencyPage.goto(base + "/e/7Gk2PqX9aLm3Ns8T", {
+      waitUntil: "networkidle",
+    });
+    assert.match(res.headers()["cache-control"] || "", /no-store/);
+    assert.match(res.headers()["x-robots-tag"] || "", /noindex/);
+    await emergencyPage.getByRole("heading", { name: "Sample P." }).waitFor();
+    assert.equal(await emergencyPage.title(), "Medora emergency card");
+    assert.match(
+      (await emergencyPage.locator('meta[name="robots"]').getAttribute("content")) || "",
+      /noindex/,
+    );
+    assert.equal(
+      await emergencyPage.locator('a[href="tel:+94000000001"]').count(),
+      1,
+    );
+    assert(
+      (await emergencyPage.locator('a[href="tel:1990"]').count()) >= 1,
+    );
+    assert(!emergencyCalls.some((c) => c.headers.authorization));
+    for (const width of [390, 768, 1440]) {
+      await emergencyPage.setViewportSize({ width, height: 900 });
+      if (await emergencyPage.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
+        result.failures.push(`Emergency page: horizontal overflow at ${width}`);
+    }
+    await emergencyPage.screenshot({
+      path: path.join(artifacts, "medora-emergency-public.png"),
+      fullPage: true,
+    });
+    await emergencyPage.goto(base + "/e/LostCode00000000", { waitUntil: "networkidle" });
+    await emergencyPage.getByRole("heading", { name: "This card has been reported lost" }).waitFor();
+    await emergencyPage.goto(base + "/e/NoConsent0000000", { waitUntil: "networkidle" });
+    await emergencyPage
+      .getByText("This person carries a Medora card but has not shared emergency details. Call 1990.")
+      .waitFor();
+    await emergencyPage.goto(base + "/e/UnknownCode00000", { waitUntil: "networkidle" });
+    await emergencyPage.getByRole("heading", { name: "Card not found" }).waitFor();
+    result.routes.push("PUBLIC /e/[code]");
+    result.flows.push("Public emergency page: profile, lost, no-consent and unknown states without credentials");
+    await emergencyContext.close();
+
+    await publicPage.goto(base + "/accept-invite?token=example-invite", {
+      waitUntil: "networkidle",
+    });
+    await publicPage.getByRole("heading", { name: "Set up your Medora account." }).waitFor();
+    result.routes.push("PUBLIC /accept-invite");
     await publicContext.close();
     console.log(JSON.stringify(result, null, 2));
     fs.writeFileSync(

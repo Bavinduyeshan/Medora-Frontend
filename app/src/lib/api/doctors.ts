@@ -6,13 +6,32 @@ import type {
   DoctorCreatePayload,
   DoctorDto,
   DoctorScheduleDto,
+  ScheduleExceptionDto,
+  ScheduleExceptionPayload,
 } from "../../types/api";
 
 export const doctorsApi = {
   create: (payload: DoctorCreatePayload) =>
     unwrap<DoctorDto>(http.post("/api/doctors", payload), adapters.doctor),
 
-  list: () => unwrap<DoctorDto[]>(http.get("/api/doctors"), adapters.doctor),
+  /** v2 §8 — `verifiedOnly` filters to SLMC-verified, active doctors. */
+  list: (options: { verifiedOnly?: boolean } = {}) =>
+    unwrap<DoctorDto[]>(
+      http.get(
+        "/api/doctors",
+        options.verifiedOnly ? { params: { verifiedOnly: true } } : undefined,
+      ),
+      adapters.doctor,
+    ),
+
+  setVerification: (id: string, verified: boolean, note?: string) =>
+    unwrap<DoctorDto | null>(
+      http.put(`/api/doctors/${id}/verification`, {
+        verified,
+        note: note?.trim() || undefined,
+      }),
+      (value) => (value ? adapters.doctor(value) : value),
+    ),
 
   search: (q: string) =>
     unwrap<DoctorDto[]>(
@@ -81,6 +100,18 @@ export const doctorsApi = {
       adapters.affiliation,
     ),
 
+  /** v2 — the invited doctor accepts (→ ACTIVE) or declines (→ INACTIVE). */
+  acceptAffiliation: (id: string, tenantId: string) =>
+    unwrap<AffiliationDto>(
+      http.put(`/api/doctors/${id}/affiliations/${tenantId}/accept`),
+      adapters.affiliation,
+    ),
+  declineAffiliation: (id: string, tenantId: string) =>
+    unwrap<AffiliationDto>(
+      http.put(`/api/doctors/${id}/affiliations/${tenantId}/decline`),
+      adapters.affiliation,
+    ),
+
   removeAffiliation: (id: string, tenantId: string) =>
     unwrap<void>(http.delete(`/api/doctors/${id}/affiliations/${tenantId}`)),
 
@@ -123,5 +154,30 @@ export const doctorsApi = {
   removeScheduleAtTenant: (id: string, tenantId: string) =>
     unwrap<void>(
       http.delete(`/api/doctors/${id}/schedules/tenant/${tenantId}`),
+    ),
+
+  // ---- v2 §8 schedule exceptions (leave / holidays) ------------------------
+  scheduleExceptions: (
+    id: string,
+    range: { from?: string; to?: string } = {},
+  ) =>
+    unwrap<ScheduleExceptionDto[]>(
+      http.get(`/api/doctors/${id}/schedule-exceptions`, { params: range }),
+      adapters.scheduleException,
+    ),
+  addScheduleException: (id: string, payload: ScheduleExceptionPayload) =>
+    unwrap<ScheduleExceptionDto>(
+      http.post(`/api/doctors/${id}/schedule-exceptions`, {
+        tenantId: payload.tenantId || null,
+        date: payload.date,
+        startTime: payload.startTime || null,
+        endTime: payload.endTime || null,
+        reason: payload.reason?.trim() || undefined,
+      }),
+      adapters.scheduleException,
+    ),
+  removeScheduleException: (id: string, exceptionId: string) =>
+    unwrap<void>(
+      http.delete(`/api/doctors/${id}/schedule-exceptions/${exceptionId}`),
     ),
 };

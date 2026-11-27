@@ -32,7 +32,13 @@ const BLOOD_GROUPS: BloodGroup[] = [
   "UNKNOWN",
 ];
 
-type FormState = Omit<PatientCreatePayload, "userId">;
+type FormState = Omit<
+  PatientCreatePayload,
+  "userId" | "consentAccepted" | "consentVersion"
+>;
+
+export const CONSENT_VERSION = "2026-11";
+export const NIC_PATTERN = /^([0-9]{9}[VvXx]|[0-9]{12})$/;
 
 export function PatientOnboarding({
   initialData,
@@ -41,9 +47,28 @@ export function PatientOnboarding({
   const { user } = useAuth();
   const createProfile = useCreatePatientProfile();
   const [error, setError] = useState<string | null>(null);
+  const [nicError, setNicError] = useState<string | null>(null);
+  const [consent, setConsent] = useState(false);
+  const [consentError, setConsentError] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(
     initialData
-      ? { ...initialData }
+      ? {
+          firstName: initialData.firstName ?? "",
+          lastName: initialData.lastName ?? "",
+          dateOfBirth: initialData.dateOfBirth ?? "",
+          gender: initialData.gender,
+          bloodGroup: initialData.bloodGroup,
+          nationalId: initialData.nationalId ?? "",
+          email: initialData.email ?? "",
+          phone: initialData.phone ?? "",
+          emergencyContactName: initialData.emergencyContactName ?? "",
+          emergencyContactPhone: initialData.emergencyContactPhone ?? "",
+          address: initialData.address ?? "",
+          city: initialData.city ?? "",
+          province: initialData.province ?? "",
+          allergies: initialData.allergies ?? "",
+          chronicConditions: initialData.chronicConditions ?? "",
+        }
       : {
           firstName: "",
           lastName: "",
@@ -69,17 +94,40 @@ export function PatientOnboarding({
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNicError(null);
+    setConsentError(null);
+    const nationalId = form.nationalId.trim();
+    if (!NIC_PATTERN.test(nationalId)) {
+      setNicError(
+        "Enter a valid NIC: 9 digits followed by V or X (e.g. 951234567V), or the 12-digit new format.",
+      );
+      return;
+    }
+    if (!initialData && !consent) {
+      setConsentError("Please read and accept the privacy notice to continue.");
+      return;
+    }
     try {
       if (initialData) {
-        await patientsApi.update(initialData.id, form);
+        await patientsApi.update(initialData.id, { ...form, nationalId });
         await qc.invalidateQueries({ queryKey: ["patient"] });
-      } else await createProfile.mutateAsync(form);
+      } else
+        await createProfile.mutateAsync({
+          ...form,
+          nationalId,
+          consentAccepted: true,
+          consentVersion: CONSENT_VERSION,
+        });
       toast.success(
         initialData
           ? "Profile updated."
           : "Profile created. Welcome to Medora!",
       );
     } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setNicError(err.message || "This NIC is already registered.");
+        return;
+      }
       setError(
         err instanceof ApiError ? err.message : "Could not save your profile.",
       );
@@ -173,11 +221,29 @@ export function PatientOnboarding({
                     ))}
                   </Select>
                 </Field>
-                <Field label="National ID" required>
+                <Field
+                  label="National ID (NIC)"
+                  required
+                  hint="Old format 951234567V or new 12-digit format."
+                  error={nicError ?? undefined}
+                >
                   <Input
                     required
                     value={form.nationalId}
-                    onChange={(e) => set("nationalId", e.target.value)}
+                    onChange={(e) => {
+                      set("nationalId", e.target.value);
+                      setNicError(null);
+                    }}
+                    onBlur={() =>
+                      form.nationalId &&
+                      !NIC_PATTERN.test(form.nationalId.trim()) &&
+                      setNicError(
+                        "Enter 9 digits followed by V or X, or 12 digits.",
+                      )
+                    }
+                    inputMode="text"
+                    autoComplete="off"
+                    maxLength={12}
                     placeholder="951234567V"
                   />
                 </Field>
@@ -265,8 +331,47 @@ export function PatientOnboarding({
                 </Field>
               </div>
 
+              {!initialData && (
+                <div className="space-y-2 rounded-2xl border border-brand-100 bg-brand-50/50 p-4">
+                  <label className="flex items-start gap-3 text-sm leading-6 text-ink-700">
+                    <input
+                      type="checkbox"
+                      className="mt-1 h-5 w-5 shrink-0 rounded border-ink-300"
+                      checked={consent}
+                      aria-describedby="consent-help"
+                      aria-invalid={!!consentError || undefined}
+                      onChange={(e) => {
+                        setConsent(e.target.checked);
+                        setConsentError(null);
+                      }}
+                    />
+                    <span>
+                      I agree that Medora may store my health profile and share
+                      it with doctors and facilities involved in my care, as
+                      described in the Medora privacy notice (version{" "}
+                      {CONSENT_VERSION}).
+                    </span>
+                  </label>
+                  <p id="consent-help" className="pl-8 text-xs text-ink-500">
+                    You decide separately what your public emergency card shows.
+                    You can change that at any time.
+                  </p>
+                  {consentError && (
+                    <p
+                      role="alert"
+                      className="pl-8 text-xs font-medium text-rose-600"
+                    >
+                      {consentError}
+                    </p>
+                  )}
+                </div>
+              )}
+
               {error && (
-                <p className="rounded-2xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-600">
+                <p
+                  role="alert"
+                  className="rounded-2xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-600"
+                >
                   {error}
                 </p>
               )}

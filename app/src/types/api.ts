@@ -42,7 +42,13 @@ export type AffiliationStatus = 'ACTIVE' | 'INACTIVE' | 'PENDING';
 export type RecordStatus = 'DRAFT' | 'FINAL' | 'AMENDED';
 export type RecordVisibility = 'ALL_DOCTORS' | 'TREATING_DOCTOR_ONLY' | 'PATIENT_RESTRICTED';
 
-export type AppointmentStatus = 'SCHEDULED' | 'RESCHEDULED' | 'COMPLETED' | 'CANCELLED';
+export type AppointmentStatus =
+  | 'SCHEDULED'
+  | 'RESCHEDULED'
+  | 'ARRIVED'
+  | 'COMPLETED'
+  | 'NO_SHOW'
+  | 'CANCELLED';
 
 export type ReportType = 'PATIENT_SUMMARY' | 'TENANT_ACTIVITY' | 'DOCTOR_ACTIVITY' | 'AUDIT_EXPORT';
 export type ReportStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
@@ -60,8 +66,33 @@ export interface UserDto {
   tenantId: string | null;
   status: AccountStatus;
   emailVerified: boolean;
+  /** v2: staff account created without a password and invite not yet accepted. */
+  invitePending?: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+/** v2 §1.2 — one active sign-in session. `id` mirrors `sessionId`. */
+export interface AuthSessionDto {
+  id: string;
+  sessionId: string;
+  deviceName?: string | null;
+  userAgent?: string | null;
+  ipAddress?: string | null;
+  createdAt: string;
+  lastUsedAt?: string | null;
+  current: boolean;
+}
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+}
+
+/** v2 §4 — short-lived signed download URL. */
+export interface FileUrlDto {
+  url: string;
+  expiresAt: string;
 }
 
 export interface AuthTokensDto {
@@ -105,6 +136,9 @@ export interface TenantDto {
   logoUrl?: string;
   createdAt: string;
   approvedAt?: string;
+  /** v2: note stored with approve / reject / suspend. */
+  reviewNote?: string | null;
+  hasLicenceDocument?: boolean;
 }
 
 export interface TenantRequestPayload {
@@ -120,6 +154,8 @@ export interface TenantRequestPayload {
   website?: string;
   registrationNumber: string;
   licenseDocumentUrl?: string;
+  /** v2: id returned by POST /api/tenants/request/licence. */
+  licenceUploadId?: string;
 }
 
 export interface DepartmentDto {
@@ -156,6 +192,9 @@ export interface PatientDto {
   province: string;
   allergies?: string;
   chronicConditions?: string;
+  /** v2: signed, short-lived URL (nullable). */
+  photoUrl?: string | null;
+  consentAcceptedAt?: string | null;
   createdAt: string;
 }
 
@@ -176,6 +215,9 @@ export interface PatientCreatePayload {
   province: string;
   allergies?: string;
   chronicConditions?: string;
+  /** v2: required (true) on create. */
+  consentAccepted?: boolean;
+  consentVersion?: string;
 }
 
 export interface PatientQrDto {
@@ -190,6 +232,14 @@ export interface QrScanResultDto {
   patientId: string;
   patient?: PatientDto;
   scannedAt: string;
+  purpose: string;
+}
+
+/** v2 §5.6 — exactly one of qrToken (legacy JWT) or cardCode (code or full URL). */
+export interface QrScanPayload {
+  qrToken?: string;
+  cardCode?: string;
+  tenantId: string;
   purpose: string;
 }
 
@@ -221,6 +271,9 @@ export interface DoctorDto {
   bio?: string;
   profileImageUrl?: string;
   active: boolean;
+  /** v2: SLMC registration verified by a Medora admin. */
+  slmcVerified?: boolean;
+  slmcVerifiedAt?: string | null;
   createdAt: string;
 }
 
@@ -340,6 +393,10 @@ export interface PrescriptionItemPayload {
 export interface PrescriptionDto {
   isDispensed?: boolean;
   dispensedAt?: string;
+  /** v2: account that dispensed. */
+  dispensedBy?: string | null;
+  doctorId?: string;
+  tenantId?: string;
   id: string;
   recordId: string;
   patientId: string;
@@ -366,6 +423,10 @@ export interface LabReportDto {
   resultsSummary?: string;
   flagged: boolean;
   reportedAt: string;
+  /** v2: an uploaded file is stored (download via file-url). */
+  hasFile?: boolean;
+  fileName?: string | null;
+  contentType?: string | null;
 }
 
 // ---- Appointment Service -------------------------------------------------------
@@ -451,4 +512,181 @@ export interface NotificationDto {
   scheduledFor?: string;
   createdAt: string;
   readAt?: string;
+}
+
+// ---- v2: Emergency card ------------------------------------------------------
+
+/** v2 §5.2 — guardian. `id` mirrors `contactId`. */
+export interface EmergencyContactDto {
+  id: string;
+  contactId: string;
+  name: string;
+  relationship: string;
+  phone: string;
+  altPhone?: string | null;
+  address?: string | null;
+  primary: boolean;
+  notifyOnScan: boolean;
+  sortOrder?: number;
+}
+
+export type EmergencyContactPayload = Omit<EmergencyContactDto, 'id' | 'contactId'>;
+
+/** v2 §5.3 — consent and field visibility for the public emergency page. */
+export interface EmergencySettingsDto {
+  consentGiven: boolean;
+  consentGivenAt?: string | null;
+  consentVersion?: string | null;
+  showFullName: boolean;
+  showPhoto: boolean;
+  showAge: boolean;
+  showBloodGroup: boolean;
+  showAllergies: boolean;
+  showConditions: boolean;
+  showMedications: boolean;
+  showContacts: boolean;
+  showContactAddress: boolean;
+  showNicLast4: boolean;
+  showCity: boolean;
+  criticalMedications?: string | null;
+  emergencyNotes?: string | null;
+  organDonor?: boolean | null;
+}
+
+export type EmergencyCardStatus = 'ACTIVE' | 'LOST' | 'REVOKED';
+export type CardPrintStatus = 'NOT_REQUESTED' | 'ORDERED' | 'PRINTED' | 'DELIVERED';
+
+/** v2 §5.4 — `id` mirrors `cardId`. */
+export interface EmergencyCardDto {
+  id: string;
+  cardId: string;
+  patientId: string;
+  publicCode: string;
+  cardUrl: string;
+  status: EmergencyCardStatus;
+  printStatus: CardPrintStatus;
+  issuedAt: string;
+  revokedAt?: string | null;
+  lastScannedAt?: string | null;
+  scanCount: number;
+}
+
+export interface EmergencyCardPrintDataDto {
+  card: EmergencyCardDto;
+  fullName: string;
+  patientRef: string;
+  bloodGroup?: BloodGroup | string | null;
+  allergyAlert?: string | null;
+  dateOfBirth?: string | null;
+  photoUrl?: string | null;
+  cardUrl: string;
+  primaryContactPhone?: string | null;
+}
+
+/** `id` mirrors the nested `card.cardId`. */
+export interface PrintQueueItemDto {
+  id: string;
+  card: EmergencyCardDto;
+  fullName: string;
+  patientRef: string;
+}
+
+export type CardScanKind = 'PUBLIC' | 'CLINICAL' | 'BREAK_GLASS';
+
+/** `id` mirrors `scanId`. */
+export interface CardScanDto {
+  id: string;
+  scanId: string;
+  kind: CardScanKind;
+  scannedAt: string;
+  tenantId?: string | null;
+  tenantName?: string | null;
+}
+
+/** v2 §5.7 — `id` mirrors `grantId`. */
+export interface AccessGrantDto {
+  id: string;
+  grantId: string;
+  patientId: string;
+  doctorUserId: string;
+  reason: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface PublicEmergencyContact {
+  name: string;
+  relationship?: string | null;
+  phone?: string | null;
+  altPhone?: string | null;
+  address?: string | null;
+}
+
+/** v2 §5.5 — only consented fields are non-null. */
+export interface PublicEmergencyProfile {
+  status: EmergencyCardStatus;
+  consentGiven?: boolean | null;
+  displayName?: string | null;
+  photoUrl?: string | null;
+  age?: number | null;
+  bloodGroup?: string | null;
+  allergies?: string | null;
+  conditions?: string | null;
+  criticalMedications?: string | null;
+  emergencyNotes?: string | null;
+  organDonor?: boolean | null;
+  city?: string | null;
+  nicLast4?: string | null;
+  contacts?: PublicEmergencyContact[] | null;
+  ambulanceNumber: string;
+  issuer?: string;
+}
+
+// ---- v2: Medical amendments ------------------------------------------------
+
+/** v2 §6.4 — `id` mirrors `amendmentId`. */
+export interface RecordAmendmentDto {
+  id: string;
+  amendmentId: string;
+  amendedBy: string;
+  amendedByName?: string | null;
+  amendedAt: string;
+  reason: string;
+  changes: Record<string, { from: unknown; to: unknown }>;
+}
+
+// ---- v2: Appointment availability ---------------------------------------------
+
+export interface AvailabilitySlot {
+  start: string;
+  end: string;
+  available: boolean;
+}
+
+export interface AvailabilityDay {
+  date: string;
+  slots: AvailabilitySlot[];
+}
+
+// ---- v2: Doctor schedule exceptions -------------------------------------------
+
+/** v2 §8 — `id` mirrors `exceptionId`. Null tenantId = all facilities; null times = whole day. */
+export interface ScheduleExceptionDto {
+  id: string;
+  exceptionId: string;
+  doctorId: string;
+  tenantId?: string | null;
+  date: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  reason?: string | null;
+  createdAt: string;
+}
+
+export interface ScheduleExceptionPayload {
+  tenantId?: string | null;
+  date: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  reason?: string;
 }

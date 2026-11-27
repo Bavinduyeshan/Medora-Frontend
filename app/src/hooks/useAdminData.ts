@@ -16,7 +16,8 @@ export function usePendingTenants(page = 0, size = 20) {
 export function useApproveTenant() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => tenantsApi.approve(id),
+    mutationFn: ({ id, note }: { id: string; note?: string }) =>
+      tenantsApi.approve(id, note),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["tenants-pending"] });
       qc.invalidateQueries({ queryKey: ["facility-directory"] });

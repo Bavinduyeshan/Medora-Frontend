@@ -11,7 +11,9 @@ import {
   CheckCircle2,
   Mail,
   CalendarDays,
+  Send,
 } from "lucide-react";
+import { usersApi } from "@/lib/api/users";
 import { useUpdateUserStatus, useUsers } from "@/hooks/useAdminData";
 import {
   PageHeader,
@@ -41,6 +43,21 @@ export default function AdminUsersPage() {
   const [page, setPage] = useState(0);
   const { data: users, isLoading, error, refetch } = useUsers(page, 20);
   const updateStatus = useUpdateUserStatus();
+  const [resending, setResending] = useState<string | null>(null);
+
+  const onResendInvite = async (id: string, email: string) => {
+    setResending(id);
+    try {
+      await usersApi.resendInvite(id);
+      toast.success(`A new invitation was sent to ${email}.`);
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Could not resend the invite.",
+      );
+    } finally {
+      setResending(null);
+    }
+  };
 
   const onToggle = async (id: string, current: AccountStatus) => {
     const next: AccountStatus =
@@ -106,15 +123,29 @@ export default function AdminUsersPage() {
                     </p>
                   </div>
                 </div>
-                <Badge tone={STATUS_TONE[u.status]}>
-                  {u.status.replace("_", " ")}
-                </Badge>
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <Badge tone={STATUS_TONE[u.status]}>
+                    {u.status.replace("_", " ")}
+                  </Badge>
+                  {u.invitePending && <Badge tone="info">Invite pending</Badge>}
+                </div>
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-4">
                 <Badge tone="brand">{roleLabel(u.role)}</Badge>
                 {["HOSPITAL_ADMIN", "RECEPTIONIST", "LAB_TECHNICIAN"].includes(
                   u.role,
                 ) && <AccountProvisioning account={u} />}
+                {u.invitePending && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    loading={resending === u.id}
+                    icon={<Send className="h-3.5 w-3.5" />}
+                    onClick={() => onResendInvite(u.id, u.email)}
+                  >
+                    Resend invite
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant={u.status === "SUSPENDED" ? "outline" : "ghost"}

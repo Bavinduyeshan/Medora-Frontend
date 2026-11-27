@@ -46,16 +46,23 @@ export const usersApi = {
   adminCreate: async (payload: {
     username: string;
     email: string;
-    password: string;
+    /** v2: optional — omit to create the account and e-mail an invite. */
+    password?: string;
     role: string;
     tenantId?: string | null;
   }) => {
-    const tokens = await unwrap<AuthTokensDto>(
-      http.post("/api/users/admin/create", payload),
+    const body = { ...payload };
+    if (!body.password) delete body.password;
+    const result = await unwrap<AuthTokensDto & Partial<UserDto>>(
+      http.post("/api/users/admin/create", body),
       adapters.auth,
     );
-    return tokens.user as UserDto;
+    // Invite-mode creation may return a UserResponse rather than an auth pair.
+    return (result.user ?? adapters.user(result)) as UserDto;
   },
+
+  resendInvite: (id: string) =>
+    unwrap<void>(http.post(`/api/users/${id}/resend-invite`)),
 
   assignTenant: (id: string, tenantId: string) =>
     unwrap<void>(http.put(`/api/users/${id}/tenant`, { tenantId })),
