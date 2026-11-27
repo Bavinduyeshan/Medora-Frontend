@@ -167,7 +167,7 @@ const printData = {
   fullName: "Sample Patient",
   patientRef: "MED-0001-2345",
   bloodGroup: "O_POSITIVE",
-  allergyAlert: "Example allergy",
+  allergyAlert: true,
   dateOfBirth: "1998-05-16",
   photoUrl: null,
   cardUrl: card.cardUrl,

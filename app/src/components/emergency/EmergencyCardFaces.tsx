@@ -13,7 +13,8 @@ export interface CardFaceData {
   fullName: string;
   patientRef: string;
   bloodGroup?: string | null;
-  allergyAlert?: string | null;
+  /** true / allergy text → alert shown; false / empty → "none recorded". */
+  allergyAlert?: boolean | string | null;
   photoUrl?: string | null;
   cardUrl: string;
   publicCode: string;
@@ -37,7 +38,14 @@ function initialsOf(name: string) {
 
 export function CardFront({ data }: { data: CardFaceData }) {
   const blood = data.bloodGroup ? formatBloodGroup(data.bloodGroup) : "—";
-  const allergy = data.allergyAlert?.trim();
+  // The backend sends a boolean flag; tolerate text for older data.
+  const alertValue = data.allergyAlert;
+  const allergy =
+    typeof alertValue === "string"
+      ? alertValue.trim()
+      : alertValue === true
+        ? "ALERT"
+        : "";
   return (
     <div
       className="cr80-face relative flex flex-col overflow-hidden bg-white"
@@ -203,7 +211,11 @@ export function CardFront({ data }: { data: CardFaceData }) {
             overflow: "hidden",
           }}
         >
-          {allergy ? `ALLERGY: ${allergy}` : "No known allergies recorded"}
+          {!allergy
+            ? "No known allergies recorded"
+            : allergy === "ALERT"
+              ? "ALLERGY ALERT · scan for details"
+              : `ALLERGY: ${allergy}`}
         </span>
       </div>
     </div>

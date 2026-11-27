@@ -23,38 +23,52 @@ export interface PageResponse<T> {
 
 // ---- Enums ----------------------------------------------------------------
 
-export type UserRoleApi = 'PATIENT' | 'DOCTOR' | 'ADMIN' | 'HOSPITAL_ADMIN' | 'RECEPTIONIST' | 'LAB_TECHNICIAN';
-export type AccountStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION';
+export type UserRoleApi =
+  | "PATIENT"
+  | "DOCTOR"
+  | "ADMIN"
+  | "HOSPITAL_ADMIN"
+  | "RECEPTIONIST"
+  | "LAB_TECHNICIAN";
+export type AccountStatus =
+  "ACTIVE" | "INACTIVE" | "SUSPENDED" | "PENDING_VERIFICATION";
 
-export type TenantType = 'HOSPITAL' | 'CLINIC' | 'DIAGNOSTIC_CENTER' | 'PHARMACY';
-export type TenantStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+export type TenantType =
+  "HOSPITAL" | "CLINIC" | "DIAGNOSTIC_CENTER" | "PHARMACY";
+export type TenantStatus = "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
 
-export type GenderType = 'MALE' | 'FEMALE' | 'OTHER' | 'PREFER_NOT_TO_SAY';
+export type GenderType = "MALE" | "FEMALE" | "OTHER" | "PREFER_NOT_TO_SAY";
 export type BloodGroup =
-  | 'A_POSITIVE' | 'A_NEGATIVE'
-  | 'B_POSITIVE' | 'B_NEGATIVE'
-  | 'AB_POSITIVE' | 'AB_NEGATIVE'
-  | 'O_POSITIVE' | 'O_NEGATIVE'
-  | 'UNKNOWN';
+  | "A_POSITIVE"
+  | "A_NEGATIVE"
+  | "B_POSITIVE"
+  | "B_NEGATIVE"
+  | "AB_POSITIVE"
+  | "AB_NEGATIVE"
+  | "O_POSITIVE"
+  | "O_NEGATIVE"
+  | "UNKNOWN";
 
-export type AffiliationStatus = 'ACTIVE' | 'INACTIVE' | 'PENDING';
+export type AffiliationStatus = "ACTIVE" | "INACTIVE" | "PENDING";
 
-export type RecordStatus = 'DRAFT' | 'FINAL' | 'AMENDED';
-export type RecordVisibility = 'ALL_DOCTORS' | 'TREATING_DOCTOR_ONLY' | 'PATIENT_RESTRICTED';
+export type RecordStatus = "DRAFT" | "FINAL" | "AMENDED";
+export type RecordVisibility =
+  "ALL_DOCTORS" | "TREATING_DOCTOR_ONLY" | "PATIENT_RESTRICTED";
 
 export type AppointmentStatus =
-  | 'SCHEDULED'
-  | 'RESCHEDULED'
-  | 'ARRIVED'
-  | 'COMPLETED'
-  | 'NO_SHOW'
-  | 'CANCELLED';
+  | "SCHEDULED"
+  | "RESCHEDULED"
+  | "ARRIVED"
+  | "COMPLETED"
+  | "NO_SHOW"
+  | "CANCELLED";
 
-export type ReportType = 'PATIENT_SUMMARY' | 'TENANT_ACTIVITY' | 'DOCTOR_ACTIVITY' | 'AUDIT_EXPORT';
-export type ReportStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+export type ReportType =
+  "PATIENT_SUMMARY" | "TENANT_ACTIVITY" | "DOCTOR_ACTIVITY" | "AUDIT_EXPORT";
+export type ReportStatus = "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
 
-export type NotificationType = 'EMAIL' | 'SMS' | 'PUSH' | 'IN_APP';
-export type NotificationStatus = 'QUEUED' | 'SENT' | 'FAILED' | 'READ';
+export type NotificationType = "EMAIL" | "SMS" | "PUSH" | "IN_APP";
+export type NotificationStatus = "QUEUED" | "SENT" | "FAILED" | "READ";
 
 // ---- User Service -----------------------------------------------------------
 
@@ -107,7 +121,7 @@ export interface RegisterPayload {
   username: string;
   email: string;
   password: string;
-  role: Extract<UserRoleApi, 'PATIENT' | 'DOCTOR'>;
+  role: Extract<UserRoleApi, "PATIENT" | "DOCTOR">;
   tenantId?: string | null;
 }
 
@@ -530,7 +544,10 @@ export interface EmergencyContactDto {
   sortOrder?: number;
 }
 
-export type EmergencyContactPayload = Omit<EmergencyContactDto, 'id' | 'contactId'>;
+export type EmergencyContactPayload = Omit<
+  EmergencyContactDto,
+  "id" | "contactId"
+>;
 
 /** v2 §5.3 — consent and field visibility for the public emergency page. */
 export interface EmergencySettingsDto {
@@ -553,8 +570,9 @@ export interface EmergencySettingsDto {
   organDonor?: boolean | null;
 }
 
-export type EmergencyCardStatus = 'ACTIVE' | 'LOST' | 'REVOKED';
-export type CardPrintStatus = 'NOT_REQUESTED' | 'ORDERED' | 'PRINTED' | 'DELIVERED';
+export type EmergencyCardStatus = "ACTIVE" | "LOST" | "REVOKED";
+export type CardPrintStatus =
+  "NOT_REQUESTED" | "ORDERED" | "PRINTED" | "DELIVERED";
 
 /** v2 §5.4 — `id` mirrors `cardId`. */
 export interface EmergencyCardDto {
@@ -576,7 +594,9 @@ export interface EmergencyCardPrintDataDto {
   fullName: string;
   patientRef: string;
   bloodGroup?: BloodGroup | string | null;
-  allergyAlert?: string | null;
+  /** Patient Service sends a flag (true when allergies are recorded); the
+   *  printed card shows an alert, never the allergy list. */
+  allergyAlert?: boolean | string | null;
   dateOfBirth?: string | null;
   photoUrl?: string | null;
   cardUrl: string;
@@ -591,7 +611,7 @@ export interface PrintQueueItemDto {
   patientRef: string;
 }
 
-export type CardScanKind = 'PUBLIC' | 'CLINICAL' | 'BREAK_GLASS';
+export type CardScanKind = "PUBLIC" | "CLINICAL" | "BREAK_GLASS";
 
 /** `id` mirrors `scanId`. */
 export interface CardScanDto {
